@@ -53,6 +53,20 @@ def add(todos, text, due=None, priority="medium"):
     return todos
 
 
+def update(todos, index, text=None, due=None, priority=None):
+    """Update selected fields of a todo and return the list."""
+    if text is not None:
+        text = text.strip()
+        if not text:
+            raise ValueError("todo text must not be empty")
+        todos[index]["text"] = text
+    if due is not None:
+        todos[index]["due"] = parse_due(due)
+    if priority is not None:
+        todos[index]["priority"] = parse_priority(priority)
+    return todos
+
+
 def by_priority(todos, priority):
     priority = parse_priority(priority)
     return [todo for todo in todos if todo.get("priority", "medium") == priority]
@@ -119,6 +133,11 @@ def build_parser():
     add_cmd.add_argument(
         "--priority", choices=PRIORITIES, default="medium", help="todo priority"
     )
+    edit_cmd = commands.add_parser("edit")
+    edit_cmd.add_argument("index", type=int)
+    edit_cmd.add_argument("--text")
+    edit_cmd.add_argument("--due", help="due date in YYYY-MM-DD form")
+    edit_cmd.add_argument("--priority", choices=PRIORITIES, help="todo priority")
     done_cmd = commands.add_parser("done")
     done_cmd.add_argument("index", type=int)
     remove_cmd = commands.add_parser("rm")
@@ -138,6 +157,8 @@ def main(argv=None):
     todos = load(args.file)
     if args.command == "add":
         add(todos, args.text, args.due, args.priority)
+    elif args.command == "edit":
+        update(todos, args.index - 1, args.text, args.due, args.priority)
     elif args.command == "done":
         complete(todos, args.index - 1)
     elif args.command == "rm":

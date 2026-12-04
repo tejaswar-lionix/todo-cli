@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -9,11 +11,13 @@ from todo import (
     complete,
     format_todos,
     load,
+    main,
     overdue,
     pending,
     remove,
     save,
     search,
+    update,
 )
 
 
@@ -136,6 +140,58 @@ class PriorityTests(unittest.TestCase):
             format_todos(todos),
             "1. [ ] pay rent [high] (due 2026-11-15)",
         )
+
+
+class UpdateTests(unittest.TestCase):
+    def test_partial_update_preserves_other_fields(self):
+        todos = add([], "old text", due="2026-11-15", priority="high")
+        update(todos, 0, text="  new text  ")
+        self.assertEqual(todos[0]["text"], "new text")
+        self.assertEqual(todos[0]["due"], "2026-11-15")
+        self.assertEqual(todos[0]["priority"], "high")
+
+    def test_update_due_and_priority(self):
+        todos = add([], "pay rent")
+        update(todos, 0, due="2026-12-01", priority="low")
+        self.assertEqual(todos[0]["due"], "2026-12-01")
+        self.assertEqual(todos[0]["priority"], "low")
+
+    def test_clearing_due(self):
+        todos = add([], "pay rent", due="2026-11-15")
+        update(todos, 0, due="")
+        self.assertIsNone(todos[0]["due"])
+
+    def test_rejects_blank_text(self):
+        todos = add([], "pay rent")
+        with self.assertRaises(ValueError):
+            update(todos, 0, text="   ")
+
+    def test_rejects_unknown_priority(self):
+        todos = add([], "pay rent")
+        with self.assertRaises(ValueError):
+            update(todos, 0, priority="urgent")
+
+    def test_cli_edit_updates_saved_todos(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "todos.json")
+            save(path, add([], "old", due="2026-11-15", priority="high"))
+            with contextlib.redirect_stdout(io.StringIO()):
+                main(
+                    [
+                        "--file",
+                        path,
+                        "edit",
+                        "1",
+                        "--text",
+                        "new",
+                        "--priority",
+                        "low",
+                    ]
+                )
+            todo = load(path)[0]
+        self.assertEqual(todo["text"], "new")
+        self.assertEqual(todo["priority"], "low")
+        self.assertEqual(todo["due"], "2026-11-15")
 
 
 class SearchTests(unittest.TestCase):
